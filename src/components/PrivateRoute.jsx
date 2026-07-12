@@ -12,7 +12,9 @@ export default function PrivateRoute({ children, role }) {
   }
 
   // 🚨 If user not logged in OR unauthorized domain → go to login
-  if (!user || !user.email.endsWith("@kongu.edu")) {
+  const email = user?.email || "";
+  const isKongu = email.endsWith("@kongu.edu") || email.endsWith(".kongu.edu");
+  if (!user || !isKongu) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

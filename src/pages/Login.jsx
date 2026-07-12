@@ -1,35 +1,21 @@
 // src/pages/Login.jsx
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import { supabase } from "../utils/supabase";
 import "../styles/login.css";
-import { useUser } from "../contexts/UserContext";
 
-const ADMIN_EMAILS = ["ariyak.23csd@kongu.edu", "warden@kongu.edu"];
-
+// NOTE: Redirect after login is handled by App.jsx route logic.
+// UserContext sets user.role = "admin" | "student" which drives the redirect.
 export default function Login() {
-  const navigate = useNavigate();
-  const { user } = useUser();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!user) return;
-
-    // Domain check
-    if (!user.email.endsWith("@kongu.edu")) {
-      setError("Unauthorized access: Only @kongu.edu email addresses are permitted.");
-      supabase.auth.signOut();
-      return;
+    const authErr = localStorage.getItem("auth_error");
+    if (authErr) {
+      setError(authErr);
+      localStorage.removeItem("auth_error");
     }
-
-    // ✅ Redirect based on role
-    if (ADMIN_EMAILS.includes(user.email)) {
-      navigate("/admin-dashboard", { replace: true });
-    } else {
-      navigate("/home", { replace: true });
-    }
-  }, [user, navigate]);
+  }, []);
 
   const handleGoogleLogin = async () => {
     setIsLoading(true);

@@ -10,6 +10,21 @@ import { saveAllocation } from "../utils/storage";
 // Import the new professional CSS
 import "../styles/StudentRoomAllocation-new.css";
 
+const DEFAULT_SETTINGS = {
+  academic_year: "2026-2027",
+  booking_open: false,
+  start_date: "2026-07-10",
+  end_date: "2026-07-20"
+};
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  const day = d.getDate();
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
+};
+
 // --- Icons ---
 const Icon = ({ path, className = "" }) => (
   <svg
@@ -67,6 +82,8 @@ export default function StudentRoomAllocation() {
   // Allocation gating states
   const [existingAllocation, setExistingAllocation] = useState(null);
   const [loadingAllocation, setLoadingAllocation] = useState(true);
+  const [bookingSettings, setBookingSettings] = useState(DEFAULT_SETTINGS);
+  const [loadingSettings, setLoadingSettings] = useState(true);
 
   // --- 1. Load User & Existing Allocations ---
   useEffect(() => {
@@ -103,6 +120,53 @@ export default function StudentRoomAllocation() {
       }
     };
     loadAuthAndAllocation();
+  }, []);
+
+  // --- 1.1 Fetch Booking Settings & Enforce Realtime ---
+  useEffect(() => {
+    const fetchBookingSettings = async () => {
+      try {
+        setLoadingSettings(true);
+        const { data, error } = await supabase
+          .from("booking_settings")
+          .select("*")
+          .limit(1)
+          .maybeSingle();
+
+        if (error) throw error;
+        if (data) {
+          setBookingSettings(data);
+        } else {
+          setBookingSettings(DEFAULT_SETTINGS);
+        }
+      } catch (err) {
+        console.warn("Could not query booking window settings:", err.message);
+        setBookingSettings(DEFAULT_SETTINGS);
+      } finally {
+        setLoadingSettings(false);
+      }
+    };
+
+    fetchBookingSettings();
+
+    // Subscribe to realtime changes of booking window gates
+    const subscription = supabase
+      .channel('public:booking_settings')
+      .on('postgres_changes', { 
+        event: '*', 
+        schema: 'public', 
+        table: 'booking_settings'
+      }, (payload) => {
+         console.log("Realtime update for booking settings:", payload);
+         if (payload.new) {
+           setBookingSettings(payload.new);
+         }
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(subscription);
+    };
   }, []);
 
   // --- 2. Fetch Reservations (Refresh Grid) ---
@@ -292,12 +356,135 @@ export default function StudentRoomAllocation() {
     setErrors({});
   };
 
-  if (loadingAllocation) {
+  const getWindowStatus = () => {
+    if (!bookingSettings) return "closed";
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const start = new Date(bookingSettings.start_date);
+    const end = new Date(bookingSettings.end_date);
+    start.setHours(0, 0, 0, 0);
+    end.setHours(0, 0, 0, 0);
+
+    if (today < start) {
+      return "upcoming";
+    } else if (today >= start && today <= end && bookingSettings.booking_open) {
+      return "open";
+    } else {
+      return "closed";
+    }
+  };
+
+  const windowStatus = getWindowStatus();
+
+  if (loadingAllocation || loadingSettings) {
     return (
       <div className="allocation-page">
         <div className="allocation-card loading-view">
           <div className="spinner"></div>
-          <p>Checking allocation status...</p>
+          <p>Checking booking parameters & allocation status...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // --- CASE 1: Booking Starts Soon (Not Started) ---
+  if (windowStatus === "upcoming") {
+    return (
+      <div className="allocation-page">
+        <div className="allocation-card">
+          <div className="allocation-header text-center">
+            <h2>Room Booking</h2>
+            <div className="badge-wrapper" style={{ margin: "1rem 0" }}>
+              <span className="status-badge start-soon" style={{ padding: "0.4rem 1rem", fontSize: "0.9rem" }}>
+                🟡 Booking Starts Soon
+              </span>
+            </div>
+            <p>The room booking window is not active yet.</p>
+          </div>
+          <div className="status-body" style={{ textAlign: "center", padding: "1.5rem" }}>
+            <div className="event-info-box" style={{ background: "var(--content-card-bg)", border: "1px dashed var(--content-border)", borderRadius: "var(--radius-lg)", padding: "1.5rem", margin: "1.5rem 0" }}>
+              <p style={{ margin: 0, fontWeight: 600, color: "var(--text-light)" }}>Booking will open on:</p>
+              <h3 style={{ margin: "0.5rem 0", color: "var(--text-primary)", fontSize: "1.5rem" }}>
+                {formatDate(bookingSettings?.start_date)}
+              </h3>
+              <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-secondary)" }}>Academic Year: {bookingSettings?.academic_year}</p>
+            </div>
+            <div className="action-row" style={{ display: "flex", justifyContent: "center" }}>
+              <button disabled className="submit-btn" style={{ cursor: "not-allowed", opacity: 0.6, width: "100%", maxWidth: "320px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                Booking Not Started
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- CASE 3A: Booking Closed and Student Already has Allocation ---
+  if (windowStatus === "closed" && existingAllocation) {
+    return (
+      <div className="allocation-page">
+        <div className="allocation-card">
+          <div className="allocation-header">
+            <h2>Room Allocation Info</h2>
+            <div className="badge-wrapper" style={{ marginTop: "0.5rem" }}>
+              <span className="status-badge closed" style={{ padding: "0.3rem 0.8rem", fontSize: "0.8rem" }}>
+                🔴 Booking Closed
+              </span>
+            </div>
+          </div>
+          <div className="status-body">
+            <div className={`status-badge status-${existingAllocation.status}`} style={{ marginBottom: "1rem" }}>
+              {existingAllocation.status.toUpperCase()}
+            </div>
+            <div className="allocation-details">
+              <div className="detail-row"><span className="label">Name:</span> <span>{existingAllocation.name}</span></div>
+              <div className="detail-row"><span className="label">Reg No:</span> <span>{existingAllocation.reg_no}</span></div>
+              <div className="detail-row"><span className="label">Department:</span> <span>{existingAllocation.department}</span></div>
+              <div className="detail-row"><span className="label">Hostel:</span> <span>{existingAllocation.hostel}</span></div>
+              <div className="detail-row"><span className="label">Floor:</span> <span>{existingAllocation.floor}</span></div>
+              <div className="detail-row"><span className="label">Room:</span> <span>{existingAllocation.room_number}</span></div>
+              <div className="detail-row"><span className="label">Bed:</span> <span>{existingAllocation.bed_number}</span></div>
+              <div className="detail-row">
+                <span className="label">Booking Status:</span>
+                <span style={{ fontWeight: 700, color: "var(--primary-color)" }}>Booking Closed</span>
+              </div>
+            </div>
+            <div className="note-box" style={{ background: "rgba(49, 196, 141, 0.1)", border: "1px solid rgba(49, 196, 141, 0.2)", color: "#137333", padding: "1rem", borderRadius: "var(--radius-md)", marginTop: "1rem" }}>
+              <strong>Your room has already been allotted.</strong>
+            </div>
+            <div className="action-row" style={{ marginTop: "1.5rem" }}>
+              <button onClick={() => navigate("/home")} className="submit-btn primary-btn" style={{ width: "100%" }}>
+                Go to Homepage
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- CASE 3B: Booking Closed and Student does NOT have Allocation ---
+  if (windowStatus === "closed" && !existingAllocation) {
+    return (
+      <div className="allocation-page">
+        <div className="allocation-card text-center" style={{ padding: "3rem 2rem" }}>
+          <div className="success-icon" style={{ borderColor: "#F87171", color: "#F87171", fontSize: "3rem", display: "flex", alignItems: "center", justifyContent: "center", width: "60px", height: "60px", borderRadius: "50%", border: "2px solid", margin: "0 auto" }}>❗</div>
+          <h2 style={{ marginTop: "1.5rem" }}>Room Booking Ended</h2>
+          <div className="badge-wrapper" style={{ margin: "1rem 0" }}>
+            <span className="status-badge closed" style={{ padding: "0.4rem 1rem", fontSize: "0.9rem" }}>
+              🔴 Booking Closed
+            </span>
+          </div>
+          <p style={{ color: "var(--text-secondary)", maxWidth: "480px", margin: "1rem auto 2rem" }}>
+            Room booking has closed for the academic year {bookingSettings?.academic_year}.
+          </p>
+          <div className="status-body" style={{ background: "var(--content-card-bg)", border: "1px solid var(--content-border)", borderRadius: "var(--radius-lg)", padding: "1.5rem", marginBottom: "2rem" }}>
+            <p style={{ margin: 0, fontWeight: 600 }}>Please contact the hostel office for assistance.</p>
+          </div>
+          <button onClick={() => navigate("/home")} className="submit-btn secondary-btn" style={{ width: "100%", maxWidth: "320px", margin: "0 auto" }}>
+            Go to Homepage
+          </button>
         </div>
       </div>
     );
@@ -379,7 +566,12 @@ export default function StudentRoomAllocation() {
       <div className="allocation-card">
         <div className="allocation-header">
           <h2>Room Allocation Form</h2>
-          <p>Complete your details and select a room.</p>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "0.5rem", flexWrap: "wrap", gap: "0.5rem" }}>
+            <p>Complete your details and select a room.</p>
+            <span className="status-badge open">
+              <span className="status-dot dot-open"></span> Booking Open (Closes on {formatDate(bookingSettings?.end_date)})
+            </span>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="allocation-form">

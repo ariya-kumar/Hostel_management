@@ -1,0 +1,191 @@
+/* src/styles/AnnouncementManagement-new.css */
+
+.announcements-manager-container {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.announcements-mgr-flow-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.announcement-composer-card {
+  background-color: var(--content-card-bg);
+  border: 1px solid var(--content-border);
+  border-radius: var(--radius-xl);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.announcement-composer-card h3, .announcements-list-display h3 {
+  font-size: 1.2rem;
+  color: var(--text-primary);
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.composer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.form-group-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.form-group-item label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-light);
+  text-transform: uppercase;
+}
+
+.form-group-item input, .form-group-item textarea {
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--content-border);
+  font-size: 0.95rem;
+  background-color: var(--content-bg);
+  font-family: inherit;
+}
+
+.form-group-item input:focus, .form-group-item textarea:focus {
+  outline: none;
+  border-color: var(--primary-color);
+}
+
+.form-group-item textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+/* Announcements List Right styling */
+.announcements-list-display {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.notice-items-editor-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: 480px;
+  overflow-y: auto;
+  padding-right: 0.5rem;
+}
+
+.announcement-notice-item {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1rem;
+  border: 1px solid var(--content-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--content-card-bg);
+  transition: all 0.2s ease;
+}
+
+.announcement-notice-item:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+  border-color: #CBD5E1;
+}
+
+.item-left-stamp {
+  background-color: var(--primary-color-light);
+  color: var(--primary-color);
+  font-weight: 800;
+  font-size: 0.75rem;
+  border-radius: var(--radius-md);
+  padding: 0.5rem;
+  text-align: center;
+  min-width: 48px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.notice-details-display {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  width: 100%;
+  gap: 1rem;
+}
+
+.notice-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.notice-card-text strong {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.notice-card-text p {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.notice-row-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+/* Inline Announcement Editor forms */
+.notice-inline-editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.notice-inline-editor-form input, .notice-inline-editor-form textarea {
+  padding: 0.5rem;
+  font-size: 0.85rem;
+  border: 1px solid var(--content-border);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+}
+
+.notice-inline-editor-form textarea {
+  min-height: 60px;
+}
+
+.inline-button-box {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.loading-notices, .no-notices-alert {
+  font-size: 0.9rem;
+  color: var(--text-light);
+  font-style: italic;
+  padding: 1rem;
+  background-color: var(--content-card-bg);
+  border: 1px dotted var(--content-border);
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .announcements-mgr-flow-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+}

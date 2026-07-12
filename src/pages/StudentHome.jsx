@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../utils/supabase";
 import { useUser } from "../contexts/UserContext";
-import "../styles/StudentHome-new.css"; // We will create this CSS next
+import "../styles/StudentHome-new.css";
 
 // --- Icons ---
 const Icon = ({ path, className = "" }) => (
@@ -24,11 +24,29 @@ const ICONS = {
   arrow: "M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z"
 };
 
+const DEFAULT_NOTICES = [
+  {
+    id: 1,
+    title: "Hostel Fees Due",
+    content: "Last date for payment is extended to 5th Jan.",
+    created_at: "2026-12-27T10:00:00Z"
+  },
+  {
+    id: 2,
+    title: "Wi-Fi Maintenance",
+    content: "Server downtime expected between 2 PM - 4 PM today.",
+    created_at: "2026-12-26T10:00:00Z"
+  }
+];
+
 export default function StudentHome() {
   const { user } = useUser();
   const navigate = useNavigate();
   const [studentName, setStudentName] = useState("");
   const [loading, setLoading] = useState(true);
+  const [todayLunch, setTodayLunch] = useState("Veg Biryani");
+  const [announcements, setAnnouncements] = useState(DEFAULT_NOTICES);
+  const [noticesLoading, setNoticesLoading] = useState(true);
 
   useEffect(() => {
     // 🔒 SAFE: We only READ the name from your existing profile table
@@ -36,7 +54,7 @@ export default function StudentHome() {
       if (user) {
         const { data } = await supabase
           .from("profiles")
-          .select("full_name") // We only ask for the name
+          .select("full_name")
           .eq("id", user.id)
           .single();
 
@@ -49,6 +67,80 @@ export default function StudentHome() {
 
     fetchProfileName();
   }, [user]);
+
+  useEffect(() => {
+    const fetchTodayMenu = async () => {
+      try {
+        const daysArr = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const todayName = daysArr[new Date().getDay()];
+        
+        const { data, error } = await supabase
+          .from("weekly_menu")
+          .select("lunch")
+          .eq("day", todayName)
+          .single();
+
+        if (error) throw error;
+        if (data?.lunch) {
+          const firstDish = data.lunch.split(",")[0].trim();
+          setTodayLunch(firstDish.length > 25 ? firstDish.substring(0, 22) + "..." : firstDish);
+        } else {
+          const defaults = {
+            Monday: "Sambar Rice",
+            Tuesday: "Jeera Rice",
+            Wednesday: "Curd Rice",
+            Thursday: "Lemon Rice",
+            Friday: "Tomato Rice",
+            Saturday: "Tamarind Rice",
+            Sunday: "Special Meal"
+          };
+          setTodayLunch(defaults[todayName] || "Veg Biryani");
+        }
+      } catch (err) {
+        console.warn("Could not load database menu for today's card, using default:", err.message);
+        const daysArr = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const todayName = daysArr[new Date().getDay()];
+        const defaults = {
+          Monday: "Sambar Rice",
+          Tuesday: "Jeera Rice",
+          Wednesday: "Curd Rice",
+          Thursday: "Lemon Rice",
+          Friday: "Tomato Rice",
+          Saturday: "Tamarind Rice",
+          Sunday: "Special Meal"
+        };
+        setTodayLunch(defaults[todayName] || "Veg Biryani");
+      }
+    };
+
+    fetchTodayMenu();
+  }, []);
+
+  useEffect(() => {
+    const fetchAnnouncements = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("announcements")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(5);
+
+        if (error) throw error;
+        if (data && data.length > 0) {
+          setAnnouncements(data);
+        } else {
+          setAnnouncements(DEFAULT_NOTICES);
+        }
+      } catch (err) {
+        console.warn("Could not query dynamic announcements, using fallback:", err.message);
+        setAnnouncements(DEFAULT_NOTICES);
+      } finally {
+        setNoticesLoading(false);
+      }
+    };
+
+    fetchAnnouncements();
+  }, []);
 
   // If no name found in DB, use the email prefix (e.g., "akashl.23csd")
   const displayName = studentName || user?.email?.split("@")[0] || "Student";
@@ -78,7 +170,7 @@ export default function StudentHome() {
           <div className="card-icon-bg secondary"><Icon path={ICONS.food} /></div>
           <div className="card-info">
             <h3>Today's Menu</h3>
-            <p>Lunch: Veg Biryani</p>
+            <p>Lunch: {todayLunch}</p>
             <span className="action-link">View Week <Icon path={ICONS.arrow} /></span>
           </div>
         </div>
@@ -93,25 +185,32 @@ export default function StudentHome() {
         </div>
       </div>
 
-      {/* 3. Notice Board Section (Simulated Data) */}
+      {/* 3. Notice Board Section */}
       <div className="dashboard-section">
         <h2>📢 Latest Announcements</h2>
-        <div className="notice-list">
-          <div className="notice-item">
-            <div className="notice-date">27 DEC</div>
-            <div className="notice-text">
-              <strong>Hostel Fees Due</strong>
-              <p>Last date for payment is extended to 5th Jan.</p>
-            </div>
+        {noticesLoading ? (
+          <p style={{ color: "var(--text-light)", fontSize: "0.9rem" }}>Loading notices...</p>
+        ) : (
+          <div className="notice-list">
+            {announcements.map((item) => {
+              const dateVal = new Date(item.created_at);
+              const day = dateVal.getDate();
+              const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+              const month = isNaN(day) ? "DEC" : months[dateVal.getMonth()];
+              const dateLabel = isNaN(day) ? "27 DEC" : `${day} ${month}`;
+
+              return (
+                <div key={item.id} className="notice-item">
+                  <div className="notice-date">{dateLabel}</div>
+                  <div className="notice-text">
+                    <strong>{item.title}</strong>
+                    <p>{item.content}</p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <div className="notice-item">
-            <div className="notice-date">26 DEC</div>
-            <div className="notice-text">
-              <strong>Wi-Fi Maintenance</strong>
-              <p>Server downtime expected between 2 PM - 4 PM today.</p>
-            </div>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

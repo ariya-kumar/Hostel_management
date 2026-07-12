@@ -1,5 +1,6 @@
 // src/pages/Rules.jsx
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { supabase } from "../utils/supabase";
 // Import the new professional CSS
 import "../styles/Rules-new.css";
 
@@ -23,7 +24,87 @@ const ICONS = {
   list: "M2 4.75A.75.75 0 012.75 4h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 4.75zm0 10.5a.75.75 0 01.75-.75h7.5a.75.75 0 010 1.5h-7.5a.75.75 0 01-.75-.75zM2 10a.75.75 0 01.75-.75h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 10z"
 };
 
+const DEFAULT_RULES = {
+  general: [
+    "All students must carry their hostel identity card at all times within the premises.",
+    "Students must maintain strict discipline and decorum in the hostel premises.",
+    "Rooms and common areas must be kept clean and tidy at all times.",
+    "Damage to hostel property will result in heavy fines and disciplinary action.",
+    "Smoking, consumption of alcohol, and use of drugs is strictly prohibited.",
+    "Visitors must register at the security desk and are allowed only during specified hours.",
+    "Students must return to the hostel by the specified curfew time."
+  ],
+  mess_timings: [
+    { meal: "Breakfast", time: "7:30 AM - 9:00 AM" },
+    { meal: "Lunch", time: "12:30 PM - 2:00 PM" },
+    { meal: "Snacks", time: "4:30 PM - 5:30 PM" },
+    { meal: "Dinner", time: "7:30 PM - 9:00 PM" }
+  ],
+  mess_note: "Mess will remain closed on the second Sunday of every month.",
+  gate_timings: [
+    { label: "Gate Opens", time: "5:30 AM" },
+    { label: "Day Scholars", time: "9:00 AM - 4:00 PM" },
+    { label: "Regular Curfew", time: "9:30 PM" },
+    { label: "Weekend Curfew", time: "10:30 PM" }
+  ],
+  gate_note: "Late entry after curfew requires prior permission from the warden.",
+  prohibited_items: {
+    electrical: ["Electric iron", "Immersion rod", "Electric kettle", "Induction cooktop"],
+    entertainment: ["Large Speakers", "Sound systems", "Amplifiers", "Gaming Consoles"],
+    restricted: ["Candles / Incense", "Combustibles", "Weapons", "Pets"]
+  },
+  consequences: [
+    { title: "1st Violation", text: "Written warning and fine of ₹500" },
+    { title: "2nd Violation", text: "Fine of ₹1000 and parents notification" },
+    { title: "3rd Violation", text: "Suspension from hostel for 15 days" },
+    { title: "Serious Acts", text: "Immediate expulsion from hostel" }
+  ]
+};
+
 export default function Rules() {
+  const [rules, setRules] = useState(DEFAULT_RULES);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchRules = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("hostel_rules")
+          .select("rules_data")
+          .eq("id", 1)
+          .single();
+
+        if (error) throw error;
+        if (data?.rules_data) {
+          setRules(data.rules_data);
+        }
+      } catch (err) {
+        console.warn("Could not retrieve database rules, using offline fallback:", err.message);
+        setRules(DEFAULT_RULES);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchRules();
+  }, []);
+
+  const generalList = rules.general || DEFAULT_RULES.general;
+  const messTimingsList = rules.mess_timings || DEFAULT_RULES.mess_timings;
+  const messNoteText = rules.mess_note !== undefined ? rules.mess_note : DEFAULT_RULES.mess_note;
+  const gateTimingsList = rules.gate_timings || DEFAULT_RULES.gate_timings;
+  const gateNoteText = rules.gate_note !== undefined ? rules.gate_note : DEFAULT_RULES.gate_note;
+  const prohibitedObj = rules.prohibited_items || DEFAULT_RULES.prohibited_items;
+  const consequencesList = rules.consequences || DEFAULT_RULES.consequences;
+
+  if (loading) {
+    return (
+      <div className="rules-page" style={{ color: "white", padding: "2rem", textAlign: "center" }}>
+        ⏳ Loading regulations and policies...
+      </div>
+    );
+  }
+
   return (
     <div className="rules-page">
       <div className="rules-card">
@@ -41,15 +122,7 @@ export default function Rules() {
               General Guidelines
             </div>
             <div className="rules-list">
-              {[
-                "All students must carry their hostel identity card at all times within the premises.",
-                "Students must maintain strict discipline and decorum in the hostel premises.",
-                "Rooms and common areas must be kept clean and tidy at all times.",
-                "Damage to hostel property will result in heavy fines and disciplinary action.",
-                "Smoking, consumption of alcohol, and use of drugs is strictly prohibited.",
-                "Visitors must register at the security desk and are allowed only during specified hours.",
-                "Students must return to the hostel by the specified curfew time."
-              ].map((rule, index) => (
+              {generalList.map((rule, index) => (
                 <div key={index} className="rule-item">
                   <div className="rule-number">{index + 1}</div>
                   <div className="rule-text">{rule}</div>
@@ -66,26 +139,18 @@ export default function Rules() {
                 Mess Timings
               </div>
               <div className="timing-table">
-                <div className="timing-row">
-                  <span>Breakfast</span>
-                  <span className="time-badge">7:30 AM - 9:00 AM</span>
-                </div>
-                <div className="timing-row">
-                  <span>Lunch</span>
-                  <span className="time-badge">12:30 PM - 2:00 PM</span>
-                </div>
-                <div className="timing-row">
-                  <span>Snacks</span>
-                  <span className="time-badge">4:30 PM - 5:30 PM</span>
-                </div>
-                <div className="timing-row">
-                  <span>Dinner</span>
-                  <span className="time-badge">7:30 PM - 9:00 PM</span>
-                </div>
+                {messTimingsList.map((t, idx) => (
+                  <div key={idx} className="timing-row">
+                    <span>{t.meal}</span>
+                    <span className="time-badge">{t.time}</span>
+                  </div>
+                ))}
               </div>
-              <div className="note-box">
-                <strong>Note:</strong> Mess will remain closed on the second Sunday of every month.
-              </div>
+              {messNoteText && (
+                <div className="note-box">
+                  <strong>Note:</strong> {messNoteText}
+                </div>
+              )}
             </div>
 
             <div className="rules-section">
@@ -94,26 +159,18 @@ export default function Rules() {
                 Gate Timings
               </div>
               <div className="timing-table">
-                <div className="timing-row">
-                  <span>Gate Opens</span>
-                  <span className="time-badge">5:30 AM</span>
-                </div>
-                <div className="timing-row">
-                  <span>Day Scholars</span>
-                  <span className="time-badge">9:00 AM - 4:00 PM</span>
-                </div>
-                <div className="timing-row">
-                  <span>Regular Curfew</span>
-                  <span className="time-badge">9:30 PM</span>
-                </div>
-                <div className="timing-row">
-                  <span>Weekend Curfew</span>
-                  <span className="time-badge">10:30 PM</span>
-                </div>
+                {gateTimingsList.map((g, idx) => (
+                  <div key={idx} className="timing-row">
+                    <span>{g.label}</span>
+                    <span className="time-badge">{g.time}</span>
+                  </div>
+                ))}
               </div>
-              <div className="note-box">
-                <strong>Note:</strong> Late entry after curfew requires prior permission from the warden.
-              </div>
+              {gateNoteText && (
+                <div className="note-box">
+                  <strong>Note:</strong> {gateNoteText}
+                </div>
+              )}
             </div>
           </div>
 
@@ -127,28 +184,25 @@ export default function Rules() {
               <div className="prohibited-card">
                 <h4>Electrical Appliances</h4>
                 <ul>
-                  <li>Electric iron</li>
-                  <li>Immersion rod</li>
-                  <li>Electric kettle</li>
-                  <li>Induction cooktop</li>
+                  {(prohibitedObj.electrical || []).map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
                 </ul>
               </div>
               <div className="prohibited-card">
                 <h4>Entertainment</h4>
                 <ul>
-                  <li>Large Speakers</li>
-                  <li>Sound systems</li>
-                  <li>Amplifiers</li>
-                  <li>Gaming Consoles</li>
+                  {(prohibitedObj.entertainment || []).map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
                 </ul>
               </div>
               <div className="prohibited-card">
                 <h4>Restricted Items</h4>
                 <ul>
-                  <li>Candles / Incense</li>
-                  <li>Combustibles</li>
-                  <li>Weapons</li>
-                  <li>Pets</li>
+                  {(prohibitedObj.restricted || []).map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
                 </ul>
               </div>
             </div>
@@ -161,22 +215,12 @@ export default function Rules() {
               Consequences of Violations
             </div>
             <div className="consequences-grid">
-              <div className="consequence-item level-1">
-                <h4>1st Violation</h4>
-                <p>Written warning and fine of ₹500</p>
-              </div>
-              <div className="consequence-item level-2">
-                <h4>2nd Violation</h4>
-                <p>Fine of ₹1000 and parents notification</p>
-              </div>
-              <div className="consequence-item level-3">
-                <h4>3rd Violation</h4>
-                <p>Suspension from hostel for 15 days</p>
-              </div>
-              <div className="consequence-item level-4">
-                <h4>Serious Acts</h4>
-                <p>Immediate expulsion from hostel</p>
-              </div>
+              {consequencesList.map((con, idx) => (
+                <div key={idx} className={`consequence-item level-${idx + 1}`}>
+                  <h4>{con.title}</h4>
+                  <p>{con.text}</p>
+                </div>
+              ))}
             </div>
           </div>
 

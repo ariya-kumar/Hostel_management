@@ -98,7 +98,7 @@ export default function StudentProfiles() {
               type="text"
               placeholder="Search by name, reg no..."
               value={search}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => setSearch(e.target.value)}
               onKeyPress={handleSearch}
               className="search-input"
             />
