@@ -59,5 +59,6 @@ npm run dev
 - **Role-Based Access**: Granular protection for Admin vs Student routes.
 - **Data Protection**: Supabase RLS ensures students can only see their own data while admins can manage the entire system.
 
-## 📄 License
-This project is for internal use at Kongu Engineering College.
+## 🔗 Live Demo
+
+[View Live Project](https://hostel-management-one-indol.vercel.app/login)
